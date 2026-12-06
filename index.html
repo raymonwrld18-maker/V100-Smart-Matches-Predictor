@@ -1,142 +1,360 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b1422">
-<title>V100 Matches Signal</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>V100 Smart Matches Predictor</title>
+
 <style>
-*{box-sizing:border-box}body{margin:0;padding:15px;background:#0b1422;color:#fff;font-family:Arial,sans-serif}
-main{max-width:480px;margin:auto}h1{text-align:center;color:#62e0bb;font-size:24px}
-.sub,.muted{color:#aab9cb;text-align:center}.card{background:#192a40;border:1px solid #344a64;border-radius:16px;padding:18px;margin:13px 0}
-.kicker{color:#aab9cb;font-size:13px}.digit{text-align:center;font-size:92px;font-weight:bold;color:#62e0bb;margin:8px}
-.status{text-align:center;color:#62e0bb;font-weight:bold}.message{text-align:center;color:#aab9cb;font-size:14px;line-height:1.45}
-.timer{text-align:center;font-size:42px;font-weight:bold;margin:10px}.row{display:flex;justify-content:space-between;gap:10px;margin:13px 0}
-.row span{color:#aab9cb}.row b{text-align:right;overflow-wrap:anywhere}button{width:100%;padding:15px;border:0;border-radius:11px;background:#62e0bb;color:#082019;font-weight:bold;font-size:16px}
-.error{color:#ff9b9b;font-size:13px;overflow-wrap:anywhere}.small{color:#aab9cb;font-size:12px;line-height:1.5}
-.freq{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.cell{background:#102033;border:1px solid #344a64;border-radius:9px;padding:8px 3px;text-align:center}
-.cell strong{display:block;font-size:18px}.cell span{display:block;color:#aab9cb;font-size:10px;margin-top:4px}
-.bar{height:5px;background:#344a64;border-radius:5px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:#62e0bb}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  padding:18px;
+  background:#0b1422;
+  color:#fff;
+  font-family:Arial,sans-serif;
+}
+.container{
+  max-width:480px;
+  margin:auto;
+}
+h2{text-align:center;color:#45d6ff}
+.subtitle{text-align:center;color:#9aabc0;font-size:13px}
+.card{
+  background:#142238;
+  border:1px solid #263d5c;
+  border-radius:14px;
+  padding:17px;
+  margin-top:14px;
+}
+.label{color:#9aabc0;font-size:13px}
+.value{font-size:23px;font-weight:bold;margin-top:7px}
+.digit{
+  font-size:75px;
+  text-align:center;
+  color:#45e6a5;
+  font-weight:bold;
+  margin:8px 0;
+}
+.center{text-align:center}
+.status{font-weight:bold;color:#ffcc66}
+.live{color:#45e6a5}
+.error{color:#ff7777}
+.bar{
+  height:9px;
+  background:#263d5c;
+  border-radius:10px;
+  overflow:hidden;
+  margin-top:10px;
+}
+.fill{
+  height:100%;
+  width:0%;
+  background:#45e6a5;
+  transition:width .3s;
+}
+.small{font-size:12px;color:#9aabc0;line-height:1.5}
+button{
+  width:100%;
+  padding:13px;
+  border:0;
+  border-radius:9px;
+  background:#168bd0;
+  color:white;
+  font-weight:bold;
+  font-size:15px;
+  margin-top:12px;
+}
 </style>
 </head>
-<body><main>
-<h1>V100 MATCHES SIGNAL</h1><p class="sub">Volatility 100 (1s) · Signal only</p>
-<section class="card"><div class="kicker">CANDIDATE DIGIT</div><div class="digit" id="digit">—</div>
-<div class="status" id="status">CONNECTING</div><p class="message" id="message">Connecting to Deriv public market data...</p><p class="error" id="error"></p></section>
-<section class="card"><div class="kicker">SIGNAL VALIDITY — NOT TRADE EXPIRY</div><div class="timer" id="timer">--</div>
-<div class="row"><span>Signal started</span><b id="started">—</b></div><div class="row"><span>Signal expires</span><b id="expires">—</b></div><div class="row"><span>Validity length</span><b id="validity">—</b></div>
-<div class="row"><span>Signal number</span><b id="signalNumber">0</b></div><div class="row"><span>New ticks since last signal</span><b id="newTicks">—</b></div></section>
-<section class="card"><div class="row"><span>Market</span><b>Volatility 100 (1s)</b></div><div class="row"><span>Contract</span><b>MATCHES only</b></div>
-<div class="row"><span>Latest quote</span><b id="quote">—</b></div><div class="row"><span>Latest digit</span><b id="latestDigit">—</b></div>
-<div class="row"><span>History received</span><b id="loaded">0 / 500</b></div><div class="row"><span>Connection</span><b id="connection">Connecting</b></div></section>
-<section class="card"><div class="kicker">DIGIT FREQUENCY — LATEST 500 TICKS</div><p class="message" id="frequencyMessage">Waiting for historical ticks...</p><div class="freq" id="frequencies"></div></section>
-<button id="refreshButton">RECONNECT / REFRESH DATA</button>
-<p class="small">This page does not place trades. Each new signal recalculates the most frequent digit from the latest rolling 500 ticks. The same digit may appear in consecutive signals if it remains the most frequent. Frequency is experimental and does not reliably predict the next digit or guarantee profit. The countdown is signal validity only, not a Deriv contract duration.</p>
-</main>
+
+<body>
+<div class="container">
+
+<h2>V100 SMART MATCHES</h2>
+<p class="subtitle">Volatility 100 (1s) · DIGIT MATCH · Signal Only</p>
+
+<div class="card">
+  <div class="label">Connection</div>
+  <div class="value status" id="status">Connecting...</div>
+  <div class="small" id="connectionInfo">Preparing live market data</div>
+</div>
+
+<div class="card center">
+  <div class="label">MATCHES CANDIDATE DIGIT</div>
+  <div class="digit" id="candidate">--</div>
+  <div class="label">Historical frequency: <b id="frequency">--</b></div>
+  <div class="small">Based on the most frequent digit in the latest 500 ticks</div>
+</div>
+
+<div class="card">
+  <div class="label">Signal number</div>
+  <div class="value" id="signalNumber">0</div>
+  <br>
+  <div class="label">Historical ticks loaded</div>
+  <div class="value" id="loaded">0 / 500</div>
+  <br>
+  <div class="label">New live ticks since signal</div>
+  <div class="value" id="newTicks">0</div>
+</div>
+
+<div class="card">
+  <div class="label">Signal countdown</div>
+  <div class="value" id="countdown">--</div>
+  <div class="bar"><div class="fill" id="progress"></div></div>
+  <br>
+  <div class="label">Signal started</div>
+  <div class="value" id="startTime">--</div>
+  <br>
+  <div class="label">Signal expires</div>
+  <div class="value" id="expiryTime">--</div>
+  <p class="small">This countdown controls when the displayed signal refreshes. It is not the Deriv contract expiry.</p>
+</div>
+
+<div class="card">
+  <div class="label">Digit frequency (latest 500 ticks)</div>
+  <div id="frequencies" class="small">Waiting for data...</div>
+</div>
+
+<button onclick="connect()">RECONNECT</button>
+
+<div class="card">
+  <p class="small">
+    Important: This is an experimental frequency-based tool, not a reliable prediction.
+    It does not place trades. Use Matches only if you choose to act on a signal.
+  </p>
+</div>
+
+</div>
+
 <script>
-"use strict";
-const WS_URL="wss://api.derivws.com/trading/v1/options/ws/public";
-const SYMBOL="1HZ100V",SIZE=500;
-let ws=null,ticks=[],pipSize=2,active=false,expiry=0,reconnectTimer=null,timer=null;
-let delay=2000,historyReady=false,refreshQueued=false,lastEpoch=null;
-let signalNumber=0,lastSignalTickCount=0,totalLiveTicks=0;
-const $=id=>document.getElementById(id);
-const status=t=>$("status").textContent=t;
-const connection=t=>$("connection").textContent=t;
-const timeText=t=>new Date(t).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"});
-function digitOf(q){return Number(Number(q).toFixed(pipSize).replace(".","").slice(-1));}
-function updateMarket(){
- $("loaded").textContent=ticks.length+" / "+SIZE;
- if(ticks.length){let t=ticks[ticks.length-1];$("quote").textContent=t.quote.toFixed(pipSize);$("latestDigit").textContent=t.digit;}
- $("newTicks").textContent=String(Math.max(0,totalLiveTicks-lastSignalTickCount));
+const SYMBOL = "1HZ100V";
+const HISTORY_COUNT = 500;
+const SOCKET_URL = "wss://api.derivws.com/trading/v1/options/ws/public";
+const COUNTER_KEY = "v100_matches_signal_counter_v2";
+
+let socket = null;
+let ticks = [];
+let signalNumber = Number(sessionStorage.getItem(COUNTER_KEY) || 0);
+let active = false;
+let signalEnd = 0;
+let signalStart = 0;
+let signalDuration = 0;
+let newTicks = 0;
+let reconnectTimer = null;
+let countdownTimer = null;
+let pipSize = 2;
+
+document.getElementById("signalNumber").textContent = signalNumber;
+
+function setStatus(message, type="status"){
+  const el = document.getElementById("status");
+  el.textContent = message;
+  el.className = "value " + type;
 }
-function analyse(){
- if(ticks.length<SIZE)return null;
- const sample=ticks.slice(-SIZE);
- let counts=Array(10).fill(0);sample.forEach(t=>counts[t.digit]++);
- let max=Math.max(...counts);
- return {digit:counts.indexOf(max),counts,pct:max/SIZE*100,sampleEnd:sample[sample.length-1].epoch};
+
+function getDigit(price){
+  let formatted;
+  if(typeof price === "number"){
+    formatted = price.toFixed(pipSize);
+  }else{
+    formatted = String(price);
+  }
+  const digits = formatted.replace(".", "").replace("-", "");
+  return Number(digits.slice(-1));
 }
-function renderFreq(counts){
- $("frequencies").innerHTML=counts.map((n,d)=>{let p=n/SIZE*100;return `<div class="cell"><strong>${d}</strong><span>${n} · ${p.toFixed(1)}%</span><div class="bar"><i style="width:${p}%"></i></div></div>`;}).join("");
-}
-function validity(p){return p>=12?21:(p>=11?15:7);}
-function makeSignal(){
- if(active)return;
- const r=analyse();
- if(!r){status("COLLECTING DATA");return;}
- const seconds=validity(r.pct),now=Date.now();
- active=true;expiry=now+seconds*1000;refreshQueued=false;signalNumber++;
- lastSignalTickCount=totalLiveTicks;
- $("digit").textContent=String(r.digit);status("EXPERIMENTAL CANDIDATE");
- $("message").textContent=`Digit ${r.digit} appeared ${r.counts[r.digit]} times (${r.pct.toFixed(1)}%) in the latest 500 ticks. The next signal will be recalculated from the updated rolling sample.`;
- $("started").textContent=timeText(now);$("expires").textContent=timeText(expiry);$("validity").textContent=seconds+" seconds";
- $("signalNumber").textContent=String(signalNumber);
- $("frequencyMessage").textContent="Counts below are recalculated from the latest 500 ticks for each signal.";
- renderFreq(r.counts);updateMarket();updateTimer();
-}
-function expire(){
- if(!active)return;
- active=false;$("digit").textContent="—";$("timer").textContent="00s";status("SIGNAL EXPIRED — RECALCULATING");
- $("message").textContent="Waiting briefly, then recalculating from the newest rolling 500 ticks...";
- $("started").textContent="—";$("expires").textContent="—";$("validity").textContent="—";
- if(refreshQueued)return;
- refreshQueued=true;
- setTimeout(()=>{refreshQueued=false;if(historyReady&&ticks.length>=SIZE)makeSignal();},500);
-}
-function updateTimer(){
- if(!active)return;
- let left=Math.max(0,expiry-Date.now());$("timer").textContent=Math.ceil(left/1000)+"s";
- if(left<=0)expire();
-}
-function addTick(t){
- if(!t||t.quote===undefined)return;
- if(Number.isInteger(t.pip_size))pipSize=t.pip_size;
- const epoch=Number(t.epoch);
- if(Number.isFinite(epoch)&&lastEpoch!==null&&epoch<=lastEpoch)return;
- if(Number.isFinite(epoch))lastEpoch=epoch;
- const q=Number(t.quote);if(!Number.isFinite(q))return;
- ticks.push({quote:q,digit:digitOf(q),epoch:Number.isFinite(epoch)?epoch:null});
- if(ticks.length>SIZE)ticks.shift();
- totalLiveTicks++;
- updateMarket();connection("LIVE");$("error").textContent="";
- if(!active&&!refreshQueued&&historyReady&&ticks.length>=SIZE)makeSignal();
-}
-function onMessage(event){
- let d;try{d=JSON.parse(event.data);}catch(e){$("error").textContent="Invalid response: "+e.message;return;}
- if(d.error){$("error").textContent="Deriv API error: "+(d.error.message||"Unknown error");connection("API ERROR");status("CONNECTION ERROR");return;}
- if(d.msg_type==="history"&&d.history){
-  if(Number.isInteger(d.pip_size))pipSize=d.pip_size;
-  const prices=Array.isArray(d.history.prices)?d.history.prices:[];
-  const times=Array.isArray(d.history.times)?d.history.times:[];
-  ticks=prices.slice(-SIZE).map((q,i)=>({quote:Number(q),digit:digitOf(q),epoch:Number(times[times.length-Math.min(prices.length,SIZE)+i])})).filter(t=>Number.isFinite(t.quote));
-  lastEpoch=ticks.length&&Number.isFinite(ticks[ticks.length-1].epoch)?ticks[ticks.length-1].epoch:null;
-  historyReady=true;totalLiveTicks=0;lastSignalTickCount=0;updateMarket();$("error").textContent="";
-  if(ticks.length>=SIZE){$("frequencyMessage").textContent="500 historical ticks loaded. Waiting for live ticks to roll the sample forward.";makeSignal();}
-  else{status("INSUFFICIENT HISTORY");$("message").textContent="Deriv returned "+ticks.length+" ticks. Waiting for enough data.";}
-  return;
- }
- if(d.msg_type==="tick"&&d.tick)addTick(d.tick);
-}
-function scheduleReconnect(){
- clearTimeout(reconnectTimer);const wait=Math.min(delay,30000);
- connection("RETRYING IN "+Math.ceil(wait/1000)+"s");
- reconnectTimer=setTimeout(connect,wait);delay=Math.min(delay*2,30000);
-}
+
 function connect(){
- clearTimeout(reconnectTimer);
- if(ws&&(ws.readyState===WebSocket.OPEN||ws.readyState===WebSocket.CONNECTING)){try{ws.close();}catch(e){}}
- active=false;historyReady=false;ticks=[];lastEpoch=null;totalLiveTicks=0;lastSignalTickCount=0;
- $("digit").textContent="—";$("timer").textContent="--";$("signalNumber").textContent=String(signalNumber);
- updateMarket();$("error").textContent="";status("CONNECTING TO DERIV");connection("CONNECTING");
- try{ws=new WebSocket(WS_URL);}catch(e){$("error").textContent="Browser WebSocket error: "+e.message;connection("BROWSER ERROR");scheduleReconnect();return;}
- const current=ws;
- current.onopen=()=>{if(ws!==current)return;delay=2000;connection("CONNECTED — LOADING");status("LOADING 500 TICKS");
-  current.send(JSON.stringify({ticks_history:SYMBOL,count:SIZE,end:"latest",style:"ticks",subscribe:1,req_id:1}));};
- current.onmessage=e=>{if(ws===current)onMessage(e);};
- current.onerror=()=>{if(ws!==current)return;connection("WEBSOCKET ERROR");status("CONNECTION PROBLEM");$("error").textContent="Browser could not complete the Deriv WebSocket connection. Try another network or browser."};
- current.onclose=e=>{if(ws!==current)return;connection("DISCONNECTED");status("RECONNECTING");$("error").textContent="Connection closed (code "+e.code+"). Retrying automatically.";scheduleReconnect();};
+  clearTimeout(reconnectTimer);
+
+  if(socket){
+    try{socket.close();}catch(e){}
+  }
+
+  active = false;
+  ticks = [];
+  newTicks = 0;
+  document.getElementById("loaded").textContent = "0 / 500";
+  document.getElementById("candidate").textContent = "--";
+  document.getElementById("frequency").textContent = "--";
+  document.getElementById("frequencies").textContent = "Waiting for data...";
+  document.getElementById("newTicks").textContent = "0";
+
+  setStatus("Connecting...", "status");
+
+  try{
+    socket = new WebSocket(SOCKET_URL);
+
+    socket.onopen = function(){
+      setStatus("CONNECTED", "live");
+      document.getElementById("connectionInfo").textContent =
+        "Requesting 500 historical ticks for " + SYMBOL;
+
+      socket.send(JSON.stringify({
+        ticks_history: SYMBOL,
+        count: HISTORY_COUNT,
+        end: "latest",
+        style: "ticks",
+        subscribe: 1,
+        req_id: 1
+      }));
+    };
+
+    socket.onmessage = function(event){
+      let data;
+      try{
+        data = JSON.parse(event.data);
+      }catch(e){return;}
+
+      if(data.error){
+        setStatus("ERROR", "error");
+        document.getElementById("connectionInfo").textContent =
+          data.error.message || "Market data error";
+        return;
+      }
+
+      if(data.history && data.history.prices){
+        if(data.pip_size !== undefined) pipSize = data.pip_size;
+
+        ticks = data.history.prices.map(getDigit).slice(-HISTORY_COUNT);
+        document.getElementById("loaded").textContent =
+          ticks.length + " / " + HISTORY_COUNT;
+
+        if(ticks.length >= HISTORY_COUNT){
+          setStatus("LIVE", "live");
+          document.getElementById("connectionInfo").textContent =
+            "Historical data loaded. Listening for live ticks.";
+          makeSignal();
+        }
+      }
+
+      if(data.tick){
+        if(data.tick.pip_size !== undefined) pipSize = data.tick.pip_size;
+
+        const digit = getDigit(data.tick.quote);
+        ticks.push(digit);
+
+        if(ticks.length > HISTORY_COUNT) ticks.shift();
+
+        document.getElementById("loaded").textContent =
+          ticks.length + " / " + HISTORY_COUNT;
+
+        if(active){
+          newTicks++;
+          document.getElementById("newTicks").textContent = newTicks;
+        }
+
+        if(ticks.length >= HISTORY_COUNT && !active){
+          makeSignal();
+        }
+      }
+    };
+
+    socket.onerror = function(){
+      setStatus("CONNECTION ERROR", "error");
+      document.getElementById("connectionInfo").textContent =
+        "Unable to receive market data. Retrying...";
+    };
+
+    socket.onclose = function(){
+      setStatus("DISCONNECTED", "error");
+      document.getElementById("connectionInfo").textContent =
+        "Connection closed. Reconnecting shortly...";
+      active = false;
+      reconnectTimer = setTimeout(connect, 5000);
+    };
+
+  }catch(e){
+    setStatus("CONNECTION ERROR", "error");
+    reconnectTimer = setTimeout(connect, 5000);
+  }
 }
-$("refreshButton").addEventListener("click",()=>{clearTimeout(reconnectTimer);if(ws){try{ws.close();}catch(e){}}connect();});
-timer=setInterval(updateTimer,200);connect();
-</script></body></html>
+
+function validity(percent){
+  if(percent >= 12) return 21;
+  if(percent >= 11) return 15;
+  return 7;
+}
+
+function makeSignal(){
+  if(ticks.length < HISTORY_COUNT || active) return;
+
+  const counts = Array(10).fill(0);
+
+  ticks.forEach(digit => {
+    if(Number.isInteger(digit) && digit >= 0 && digit <= 9){
+      counts[digit]++;
+    }
+  });
+
+  let candidate = 0;
+  for(let i = 1; i < 10; i++){
+    if(counts[i] > counts[candidate]){
+      candidate = i;
+    }
+  }
+
+  const percent = (counts[candidate] / ticks.length) * 100;
+  const duration = validity(percent);
+
+  signalNumber++;
+  sessionStorage.setItem(COUNTER_KEY, String(signalNumber));
+
+  signalStart = Date.now();
+  signalDuration = duration;
+  signalEnd = signalStart + duration * 1000;
+  newTicks = 0;
+  active = true;
+
+  document.getElementById("signalNumber").textContent = signalNumber;
+  document.getElementById("candidate").textContent = candidate;
+  document.getElementById("frequency").textContent =
+    percent.toFixed(2) + "%";
+  document.getElementById("newTicks").textContent = "0";
+  document.getElementById("startTime").textContent =
+    new Date(signalStart).toLocaleTimeString();
+  document.getElementById("expiryTime").textContent =
+    new Date(signalEnd).toLocaleTimeString();
+
+  document.getElementById("frequencies").innerHTML =
+    counts.map((count, digit) =>
+      "Digit " + digit + ": " + count +
+      " (" + (count / ticks.length * 100).toFixed(1) + "%)"
+    ).join("<br>");
+
+  document.getElementById("connectionInfo").textContent =
+    "Signal active · Refresh interval: " + duration + " seconds";
+
+  updateCountdown();
+}
+
+function updateCountdown(){
+  if(!active) return;
+
+  const remaining = Math.max(0, signalEnd - Date.now());
+  const seconds = Math.ceil(remaining / 1000);
+
+  document.getElementById("countdown").textContent =
+    seconds + " seconds";
+
+  const elapsed = signalDuration * 1000 - remaining;
+  const progress = Math.min(100, (elapsed / (signalDuration * 1000)) * 100);
+  document.getElementById("progress").style.width = progress + "%";
+
+  if(remaining <= 0){
+    active = false;
+    document.getElementById("countdown").textContent = "Refreshing...";
+    document.getElementById("connectionInfo").textContent =
+      "Previous signal expired. Preparing next signal.";
+
+    if(ticks.length >= HISTORY_COUNT){
+      makeSignal();
+    }
+  }
+}
+
+countdownTimer = setInterval(updateCountdown, 250);
+connect();
+</script>
+</body>
+</html>
