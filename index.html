@@ -1,0 +1,231 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V100 Smart Matches Predictor</title>
+<style>
+body{margin:0;background:#0b1422;color:white;font-family:Arial;padding:16px}
+main{max-width:500px;margin:auto}
+h2{text-align:center;color:#62e0bb}
+.card{background:#192a40;border:1px solid #344a64;border-radius:16px;padding:18px;margin:14px 0}
+.muted{color:#aab9cb;font-size:14px}
+.digit{font-size:100px;text-align:center;color:#62e0bb;font-weight:bold}
+.timer{text-align:center;font-size:38px;font-weight:bold}
+.status{text-align:center;color:#62e0bb;font-weight:bold}
+button{width:100%;padding:15px;border:0;border-radius:10px;background:#62e0bb;color:#082019;font-size:16px;font-weight:bold}
+.row{display:flex;justify-content:space-between;margin:12px 0}
+</style>
+</head>
+<body>
+<main>
+<h2>V100 SMART MATCHES</h2>
+<p class="muted" style="text-align:center">Volatility 100 (1s) · Signal only</p>
+
+<div class="card">
+ <p class="muted">PREDICTED CANDIDATE DIGIT</p>
+ <div class="digit" id="digit">—</div>
+ <div class="status" id="status">CONNECTING</div>
+ <p class="muted" id="message">Loading market data...</p>
+</div>
+
+<div class="card">
+ <p class="muted">SIGNAL COUNTDOWN</p>
+ <div class="timer" id="timer">--:--</div>
+ <div class="row"><span>Signal started</span><b id="start">—</b></div>
+ <div class="row"><span>Expires at</span><b id="end">—</b></div>
+ <div class="row"><span>Validity</span><b id="duration">—</b></div>
+</div>
+
+<div class="card">
+ <div class="row"><span>Market</span><b>V100 (1s)</b></div>
+ <div class="row"><span>Contract</span><b>MATCHES</b></div>
+ <div class="row"><span>Latest price</span><b id="price">—</b></div>
+ <div class="row"><span>Latest digit</span><b id="last">—</b></div>
+ <div class="row"><span>Ticks loaded</span><b id="loaded">0/500</b></div>
+ <div class="row"><span>Connection</span><b id="connection">Connecting</b></div>
+</div>
+
+<div class="card">
+ <p class="muted">DIGIT FREQUENCY — LAST 500 TICKS</p>
+ <div id="frequencies">Waiting for data...</div>
+</div>
+
+<button onclick="newSignal()">GENERATE NEW SIGNAL</button>
+
+<p class="muted" style="text-align:center">
+Automatic signal refresh and reconnection enabled.
+Research tool only. No trades are placed.
+Frequency is not proof of future probability or profit.
+</p>
+</main>
+
+<script>
+const SYMBOL="1HZ100V";
+const APP_ID=1089;
+const URL=`wss://ws.derivws.com/websockets/v3?app_id=${APP_ID}`;
+
+let socket=null;
+let ticks=[];
+let pip=2;
+let signal=null;
+let expiry=0;
+let started=0;
+let reconnectDelay=3000;
+let reconnectTimer=null;
+let pingTimer=null;
+let reconnecting=false;
+
+const el=id=>document.getElementById(id);
+const clock=t=>new Date(t).toLocaleTimeString();
+
+function lastDigit(q){
+ return Number(Number(q).toFixed(pip).replace(".","").slice(-1));
+}
+
+function updateDisplay(){
+ el("loaded").textContent=ticks.length+"/500";
+ if(ticks.length){
+  const t=ticks[ticks.length-1];
+  el("price").textContent=Number(t.quote).toFixed(pip);
+  el("last").textContent=t.digit;
+ }
+}
+
+function analyse(){
+ if(ticks.length<500)return null;
+ const counts=Array(10).fill(0);
+ ticks.slice(-500).forEach(t=>counts[t.digit]++);
+ const max=Math.max(...counts);
+ const digit=counts.indexOf(max);
+ const pct=max/500*100;
+ return {digit,pct,counts};
+}
+
+function newSignal(){
+ const result=analyse();
+ if(!result)return;
+
+ signal=result.digit;
+
+ // Experimental display duration, not a proven prediction horizon.
+ const duration=result.pct>=12?21:result.pct>=11?15:7;
+ started=Date.now();
+ expiry=started+duration*1000;
+
+ el("digit").textContent=signal;
+ el("status").textContent="EXPERIMENTAL SIGNAL";
+ el("message").textContent=
+ "Most frequent recent digit: "+result.pct.toFixed(1)+
+ "%. This is not a proven predictive edge.";
+ el("start").textContent=clock(started);
+ el("end").textContent=clock(expiry);
+ el("duration").textContent=duration+" seconds";
+
+ el("frequencies").innerHTML=result.counts.map((n,d)=>
+ `<div class="row"><span>Digit ${d}</span><b>${n} (${(n/5).toFixed(1)}%)</b></div>`
+ ).join("");
+ updateTimer();
+}
+
+function updateTimer(){
+ if(!signal)return;
+ const left=Math.max(0,expiry-Date.now());
+ el("timer").textContent=
+ String(Math.floor(left/1000)).padStart(2,"0")+"s";
+
+ if(left===0){
+  el("status").textContent="EXPIRED — REFRESHING";
+  signal=null;
+  el("digit").textContent="—";
+  el("message").textContent="Calculating next candidate...";
+  if(ticks.length>=500)setTimeout(newSignal,500);
+ }
+}
+
+function connect(){
+ clearTimeout(reconnectTimer);
+ reconnecting=false;
+ el("connection").textContent="Connecting";
+
+ try{socket=new WebSocket(URL);}
+ catch(e){scheduleReconnect();return;}
+
+ socket.onopen=()=>{
+  reconnecting=false;
+  reconnectDelay=3000;
+  el("connection").textContent="LIVE";
+  socket.send(JSON.stringify({
+   ticks_history:SYMBOL,
+   count:500,
+   end:"latest",
+   style:"ticks",
+   req_id:1
+  }));
+  socket.send(JSON.stringify({
+   ticks:SYMBOL,
+   subscribe:1,
+   req_id:2
+  }));
+  clearInterval(pingTimer);
+  pingTimer=setInterval(()=>{
+   if(socket.readyState===1)
+    socket.send(JSON.stringify({ping:1}));
+  },30000);
+ };
+
+ socket.onmessage=event=>{
+  const d=JSON.parse(event.data);
+  if(d.error){
+   el("connection").textContent="API ERROR";
+   el("message").textContent=d.error.message;
+   return;
+  }
+
+  if(d.msg_type==="history"&&d.history){
+   if(Number.isInteger(d.pip_size))pip=d.pip_size;
+   ticks=d.history.prices.map(q=>({
+    quote:Number(q),digit:lastDigit(q)
+   })).slice(-500);
+   updateDisplay();
+   if(ticks.length===500&&!signal)newSignal();
+  }
+
+  if(d.msg_type==="tick"&&d.tick){
+   if(Number.isInteger(d.tick.pip_size))pip=d.tick.pip_size;
+   const q=Number(d.tick.quote);
+   ticks.push({quote:q,digit:lastDigit(q)});
+   if(ticks.length>500)ticks.shift();
+   updateDisplay();
+   el("connection").textContent="LIVE";
+   if(ticks.length===500&&!signal)newSignal();
+  }
+ };
+
+ socket.onerror=()=>{
+  el("connection").textContent="Connection problem";
+ };
+
+ socket.onclose=()=>{
+  clearInterval(pingTimer);
+  el("connection").textContent="RECONNECTING";
+  scheduleReconnect();
+ };
+}
+
+function scheduleReconnect(){
+ if(reconnecting)return;
+ reconnecting=true;
+ reconnectTimer=setTimeout(()=>{
+  reconnectDelay=Math.min(reconnectDelay*2,30000);
+  connect();
+ },reconnectDelay);
+}
+
+setInterval(updateTimer,200);
+connect();
+</script>
+</body>
+  </html>
+  
