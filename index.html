@@ -6,7 +6,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>V100 Smart Matches Predictor</title>
 <style>
-body{margin:0;background:#0b1422;color:white;font-family:Arial;padding:16px}
+*{box-sizing:border-box}
+body{margin:0;background:#0b1422;color:white;font-family:Arial;padding:15px}
 main{max-width:500px;margin:auto}
 h2{text-align:center;color:#62e0bb}
 .card{background:#192a40;border:1px solid #344a64;border-radius:16px;padding:18px;margin:14px 0}
@@ -14,8 +15,10 @@ h2{text-align:center;color:#62e0bb}
 .digit{font-size:100px;text-align:center;color:#62e0bb;font-weight:bold}
 .timer{text-align:center;font-size:38px;font-weight:bold}
 .status{text-align:center;color:#62e0bb;font-weight:bold}
+.row{display:flex;justify-content:space-between;gap:10px;margin:12px 0}
 button{width:100%;padding:15px;border:0;border-radius:10px;background:#62e0bb;color:#082019;font-size:16px;font-weight:bold}
-.row{display:flex;justify-content:space-between;margin:12px 0}
+.error{color:#ff9b9b;overflow-wrap:anywhere}
+.small{font-size:12px;color:#aab9cb}
 </style>
 </head>
 <body>
@@ -24,18 +27,19 @@ button{width:100%;padding:15px;border:0;border-radius:10px;background:#62e0bb;co
 <p class="muted" style="text-align:center">Volatility 100 (1s) · Signal only</p>
 
 <div class="card">
- <p class="muted">PREDICTED CANDIDATE DIGIT</p>
+ <p class="muted">CANDIDATE DIGIT</p>
  <div class="digit" id="digit">—</div>
  <div class="status" id="status">CONNECTING</div>
- <p class="muted" id="message">Loading market data...</p>
+ <p class="muted" id="message">Waiting for market data...</p>
+ <p class="small" id="error"></p>
 </div>
 
 <div class="card">
- <p class="muted">SIGNAL COUNTDOWN</p>
- <div class="timer" id="timer">--:--</div>
+ <p class="muted">SIGNAL VALIDITY COUNTDOWN</p>
+ <div class="timer" id="timer">--</div>
  <div class="row"><span>Signal started</span><b id="start">—</b></div>
  <div class="row"><span>Expires at</span><b id="end">—</b></div>
- <div class="row"><span>Validity</span><b id="duration">—</b></div>
+ <div class="row"><span>Validity period</span><b id="duration">—</b></div>
 </div>
 
 <div class="card">
@@ -52,180 +56,332 @@ button{width:100%;padding:15px;border:0;border-radius:10px;background:#62e0bb;co
  <div id="frequencies">Waiting for data...</div>
 </div>
 
-<button onclick="newSignal()">GENERATE NEW SIGNAL</button>
+<button id="manualButton">GENERATE NEW CANDIDATE</button>
 
-<p class="muted" style="text-align:center">
-Automatic signal refresh and reconnection enabled.
-Research tool only. No trades are placed.
-Frequency is not proof of future probability or profit.
+<p class="small" style="text-align:center">
+Automatic signal replacement and reconnection enabled.
+No trades are placed. Frequency is not proof of future probability.
+Signal durations are experimental, not proven profitable.
 </p>
 </main>
 
 <script>
-const SYMBOL="1HZ100V";
-const APP_ID=1089;
-const URL=`wss://ws.derivws.com/websockets/v3?app_id=${APP_ID}`;
+"use strict";
 
-let socket=null;
-let ticks=[];
-let pip=2;
-let signal=null;
-let expiry=0;
-let started=0;
-let reconnectDelay=3000;
-let reconnectTimer=null;
-let pingTimer=null;
-let reconnecting=false;
+const SYMBOL = "1HZ100V";
+const APP_ID = 1089;
+const URL = "wss://ws.derivws.com/websockets/v3?app_id=" + APP_ID;
 
-const el=id=>document.getElementById(id);
-const clock=t=>new Date(t).toLocaleTimeString();
+let socket = null;
+let ticks = [];
+let pipSize = 2;
 
-function lastDigit(q){
- return Number(Number(q).toFixed(pip).replace(".","").slice(-1));
+let signalActive = false;
+let signalDigit = null;
+let signalExpiry = 0;
+let signalStarted = 0;
+
+let reconnectDelay = 3000;
+let reconnectTimer = null;
+let pingTimer = null;
+let refreshTimer = null;
+let reconnecting = false;
+let refreshPending = false;
+let historyLoaded = false;
+let manuallyRequested = false;
+
+const el = id => document.getElementById(id);
+
+function clock(time) {
+ return new Date(time).toLocaleTimeString();
 }
 
-function updateDisplay(){
- el("loaded").textContent=ticks.length+"/500";
- if(ticks.length){
-  const t=ticks[ticks.length-1];
-  el("price").textContent=Number(t.quote).toFixed(pip);
-  el("last").textContent=t.digit;
+function getLastDigit(quote) {
+ const formatted = Number(quote).toFixed(pipSize);
+ const digits = formatted.replace(".", "");
+ return Number(digits.charAt(digits.length - 1));
+}
+
+function showError(message) {
+ el("error").textContent = message || "";
+}
+
+function updateDisplay() {
+ el("loaded").textContent = ticks.length + "/500";
+
+ if (ticks.length) {
+  const latest = ticks[ticks.length - 1];
+  el("price").textContent = Number(latest.quote).toFixed(pipSize);
+  el("last").textContent = latest.digit;
  }
 }
 
-function analyse(){
- if(ticks.length<500)return null;
- const counts=Array(10).fill(0);
- ticks.slice(-500).forEach(t=>counts[t.digit]++);
- const max=Math.max(...counts);
- const digit=counts.indexOf(max);
- const pct=max/500*100;
- return {digit,pct,counts};
+function analyse() {
+ if (ticks.length < 500) return null;
+
+ const counts = Array(10).fill(0);
+
+ ticks.slice(-500).forEach(tick => {
+  counts[tick.digit]++;
+ });
+
+ const maximum = Math.max(...counts);
+ const digit = counts.indexOf(maximum);
+ const percentage = maximum / 500 * 100;
+
+ return {digit, percentage, counts};
 }
 
-function newSignal(){
- const result=analyse();
- if(!result)return;
-
- signal=result.digit;
-
- // Experimental display duration, not a proven prediction horizon.
- const duration=result.pct>=12?21:result.pct>=11?15:7;
- started=Date.now();
- expiry=started+duration*1000;
-
- el("digit").textContent=signal;
- el("status").textContent="EXPERIMENTAL SIGNAL";
- el("message").textContent=
- "Most frequent recent digit: "+result.pct.toFixed(1)+
- "%. This is not a proven predictive edge.";
- el("start").textContent=clock(started);
- el("end").textContent=clock(expiry);
- el("duration").textContent=duration+" seconds";
-
- el("frequencies").innerHTML=result.counts.map((n,d)=>
- `<div class="row"><span>Digit ${d}</span><b>${n} (${(n/5).toFixed(1)}%)</b></div>`
+function displayFrequencies(counts) {
+ el("frequencies").innerHTML = counts.map((count, digit) =>
+  "<div class='row'><span>Digit " + digit +
+  "</span><b>" + count + " (" +
+  (count / 5).toFixed(1) + "%)</b></div>"
  ).join("");
+}
+
+function createSignal() {
+ if (signalActive || ticks.length < 500) return;
+
+ const result = analyse();
+ if (!result) return;
+
+ signalDigit = result.digit;
+ signalActive = true;
+ refreshPending = false;
+
+ // Experimental display duration only.
+ // These durations have not been proven to improve win rates.
+ let seconds = 7;
+
+ if (result.percentage >= 12) {
+  seconds = 21;
+ } else if (result.percentage >= 11) {
+  seconds = 15;
+ }
+
+ signalStarted = Date.now();
+ signalExpiry = signalStarted + seconds * 1000;
+
+ el("digit").textContent = signalDigit;
+ el("status").textContent = "EXPERIMENTAL CANDIDATE";
+ el("message").textContent =
+  "Recent frequency: " + result.percentage.toFixed(1) +
+  "%. This does not establish that the digit is more likely next.";
+
+ el("start").textContent = clock(signalStarted);
+ el("end").textContent = clock(signalExpiry);
+ el("duration").textContent = seconds + " seconds";
+
+ displayFrequencies(result.counts);
  updateTimer();
 }
 
-function updateTimer(){
- if(!signal)return;
- const left=Math.max(0,expiry-Date.now());
- el("timer").textContent=
- String(Math.floor(left/1000)).padStart(2,"0")+"s";
+function expireSignal() {
+ if (!signalActive) return;
 
- if(left===0){
-  el("status").textContent="EXPIRED — REFRESHING";
-  signal=null;
-  el("digit").textContent="—";
-  el("message").textContent="Calculating next candidate...";
-  if(ticks.length>=500)setTimeout(newSignal,500);
+ signalActive = false;
+ signalDigit = null;
+
+ el("digit").textContent = "—";
+ el("status").textContent = "SIGNAL EXPIRED";
+ el("message").textContent = "Preparing the next candidate...";
+ el("timer").textContent = "00";
+ el("duration").textContent = "Expired";
+
+ if (refreshPending) return;
+
+ refreshPending = true;
+
+ clearTimeout(refreshTimer);
+ refreshTimer = setTimeout(() => {
+  refreshPending = false;
+
+  if (historyLoaded && ticks.length >= 500) {
+   createSignal();
+  } else {
+   el("status").textContent = "WAITING FOR MARKET DATA";
+  }
+ }, 500);
+}
+
+function updateTimer() {
+ if (!signalActive) return;
+
+ const remaining = Math.max(0, signalExpiry - Date.now());
+
+ el("timer").textContent =
+  String(Math.ceil(remaining / 1000)).padStart(2, "0") + "s";
+
+ if (remaining <= 0) {
+  expireSignal();
  }
 }
 
-function connect(){
+function addTick(quote) {
+ const value = Number(quote);
+
+ if (!Number.isFinite(value)) return;
+
+ ticks.push({
+  quote: value,
+  digit: getLastDigit(value)
+ });
+
+ if (ticks.length > 500) ticks.shift();
+
+ updateDisplay();
+
+ if (!signalActive && !refreshPending &&
+     historyLoaded && ticks.length >= 500) {
+  createSignal();
+ }
+}
+
+function processMessage(data) {
+ if (data.error) {
+  const reason = data.error.message || "Unknown API error";
+  showError("Deriv: " + reason);
+  el("connection").textContent = "API ERROR";
+  return;
+ }
+
+ if (data.msg_type === "history" && data.history) {
+  if (Number.isInteger(data.pip_size)) {
+   pipSize = data.pip_size;
+  }
+
+  ticks = data.history.prices.map(price => ({
+   quote: Number(price),
+   digit: getLastDigit(price)
+  })).slice(-500);
+
+  historyLoaded = true;
+  updateDisplay();
+  showError("");
+
+  if (!signalActive && !refreshPending &&
+      ticks.length >= 500) {
+   createSignal();
+  }
+
+  return;
+ }
+
+ if (data.msg_type === "tick" && data.tick) {
+  if (Number.isInteger(data.tick.pip_size)) {
+   pipSize = data.tick.pip_size;
+  }
+
+  addTick(data.tick.quote);
+  el("connection").textContent = "LIVE";
+ }
+}
+
+function connect() {
  clearTimeout(reconnectTimer);
- reconnecting=false;
- el("connection").textContent="Connecting";
 
- try{socket=new WebSocket(URL);}
- catch(e){scheduleReconnect();return;}
+ reconnecting = false;
+ historyLoaded = false;
 
- socket.onopen=()=>{
-  reconnecting=false;
-  reconnectDelay=3000;
-  el("connection").textContent="LIVE";
+ el("connection").textContent = "CONNECTING";
+ showError("");
+
+ try {
+  socket = new WebSocket(URL);
+ } catch (error) {
+  showError(error.message);
+  scheduleReconnect();
+  return;
+ }
+
+ socket.onopen = () => {
+  reconnecting = false;
+  reconnectDelay = 3000;
+
+  el("connection").textContent = "CONNECTED";
+  showError("");
+
+  // One request supplies historical ticks and subscribes
+  // to the continuing live tick stream.
   socket.send(JSON.stringify({
-   ticks_history:SYMBOL,
-   count:500,
-   end:"latest",
-   style:"ticks",
-   req_id:1
+   ticks_history: SYMBOL,
+   count: 500,
+   end: "latest",
+   style: "ticks",
+   subscribe: 1,
+   req_id: 1
   }));
-  socket.send(JSON.stringify({
-   ticks:SYMBOL,
-   subscribe:1,
-   req_id:2
-  }));
+
   clearInterval(pingTimer);
-  pingTimer=setInterval(()=>{
-   if(socket.readyState===1)
-    socket.send(JSON.stringify({ping:1}));
-  },30000);
+
+  pingTimer = setInterval(() => {
+   if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ping: 1}));
+   }
+  }, 30000);
  };
 
- socket.onmessage=event=>{
-  const d=JSON.parse(event.data);
-  if(d.error){
-   el("connection").textContent="API ERROR";
-   el("message").textContent=d.error.message;
-   return;
-  }
-
-  if(d.msg_type==="history"&&d.history){
-   if(Number.isInteger(d.pip_size))pip=d.pip_size;
-   ticks=d.history.prices.map(q=>({
-    quote:Number(q),digit:lastDigit(q)
-   })).slice(-500);
-   updateDisplay();
-   if(ticks.length===500&&!signal)newSignal();
-  }
-
-  if(d.msg_type==="tick"&&d.tick){
-   if(Number.isInteger(d.tick.pip_size))pip=d.tick.pip_size;
-   const q=Number(d.tick.quote);
-   ticks.push({quote:q,digit:lastDigit(q)});
-   if(ticks.length>500)ticks.shift();
-   updateDisplay();
-   el("connection").textContent="LIVE";
-   if(ticks.length===500&&!signal)newSignal();
+ socket.onmessage = event => {
+  try {
+   processMessage(JSON.parse(event.data));
+  } catch (error) {
+   showError("Message error: " + error.message);
   }
  };
 
- socket.onerror=()=>{
-  el("connection").textContent="Connection problem";
+ socket.onerror = () => {
+  el("connection").textContent = "CONNECTION ERROR";
+  showError("WebSocket connection failed. Retrying...");
  };
 
- socket.onclose=()=>{
+ socket.onclose = event => {
   clearInterval(pingTimer);
-  el("connection").textContent="RECONNECTING";
+
+  el("connection").textContent = "RECONNECTING";
+  showError(
+   "Connection closed. Code: " + event.code +
+   ". Retrying automatically."
+  );
+
   scheduleReconnect();
  };
 }
 
-function scheduleReconnect(){
- if(reconnecting)return;
- reconnecting=true;
- reconnectTimer=setTimeout(()=>{
-  reconnectDelay=Math.min(reconnectDelay*2,30000);
+function scheduleReconnect() {
+ if (reconnecting) return;
+
+ reconnecting = true;
+
+ clearTimeout(reconnectTimer);
+
+ reconnectTimer = setTimeout(() => {
+  reconnectDelay = Math.min(reconnectDelay * 2, 30000);
   connect();
- },reconnectDelay);
+ }, reconnectDelay);
 }
 
-setInterval(updateTimer,200);
+el("manualButton").addEventListener("click", () => {
+ if (signalActive) {
+  signalActive = false;
+  signalDigit = null;
+ }
+
+ clearTimeout(refreshTimer);
+ refreshPending = false;
+
+ if (ticks.length >= 500) {
+  createSignal();
+ } else {
+  el("message").textContent =
+   "Waiting until 500 ticks are available.";
+ }
+});
+
+setInterval(updateTimer, 200);
+
 connect();
 </script>
 </body>
-  </html>
-  
+ </html>
+ 
