@@ -2,359 +2,44 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>V100 Smart Matches Predictor</title>
-
 <style>
-*{box-sizing:border-box}
-body{
-  margin:0;
-  padding:18px;
-  background:#0b1422;
-  color:#fff;
-  font-family:Arial,sans-serif;
-}
-.container{
-  max-width:480px;
-  margin:auto;
-}
-h2{text-align:center;color:#45d6ff}
-.subtitle{text-align:center;color:#9aabc0;font-size:13px}
-.card{
-  background:#142238;
-  border:1px solid #263d5c;
-  border-radius:14px;
-  padding:17px;
-  margin-top:14px;
-}
-.label{color:#9aabc0;font-size:13px}
-.value{font-size:23px;font-weight:bold;margin-top:7px}
-.digit{
-  font-size:75px;
-  text-align:center;
-  color:#45e6a5;
-  font-weight:bold;
-  margin:8px 0;
-}
-.center{text-align:center}
-.status{font-weight:bold;color:#ffcc66}
-.live{color:#45e6a5}
-.error{color:#ff7777}
-.bar{
-  height:9px;
-  background:#263d5c;
-  border-radius:10px;
-  overflow:hidden;
-  margin-top:10px;
-}
-.fill{
-  height:100%;
-  width:0%;
-  background:#45e6a5;
-  transition:width .3s;
-}
-.small{font-size:12px;color:#9aabc0;line-height:1.5}
-button{
-  width:100%;
-  padding:13px;
-  border:0;
-  border-radius:9px;
-  background:#168bd0;
-  color:white;
-  font-weight:bold;
-  font-size:15px;
-  margin-top:12px;
-}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#0b1422;color:white;font-family:Arial,sans-serif}.wrap{max-width:500px;margin:auto}h2{text-align:center;color:#45d6ff}.sub,.small,.label{color:#9aabc0}.sub,.small{font-size:12px;line-height:1.5}.card{background:#142238;border:1px solid #263d5c;border-radius:13px;padding:15px;margin:12px 0}.label{font-size:13px}.value{font-size:22px;font-weight:bold;margin-top:6px}.digit{font-size:72px;text-align:center;color:#45e6a5;font-weight:bold}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.live,.good{color:#45e6a5}.bad,.error{color:#ff7777}.bar{height:8px;background:#263d5c;border-radius:9px;overflow:hidden}.fill{height:100%;background:#45e6a5;width:0}button{width:100%;padding:12px;border:0;border-radius:8px;background:#168bd0;color:white;font-weight:bold;margin-top:9px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px;border-bottom:1px solid #263d5c;text-align:center}
 </style>
 </head>
-
-<body>
-<div class="container">
-
-<h2>V100 SMART MATCHES</h2>
-<p class="subtitle">Volatility 100 (1s) · DIGIT MATCH · Signal Only</p>
-
-<div class="card">
-  <div class="label">Connection</div>
-  <div class="value status" id="status">Connecting...</div>
-  <div class="small" id="connectionInfo">Preparing live market data</div>
-</div>
-
-<div class="card center">
-  <div class="label">MATCHES CANDIDATE DIGIT</div>
-  <div class="digit" id="candidate">--</div>
-  <div class="label">Historical frequency: <b id="frequency">--</b></div>
-  <div class="small">Based on the most frequent digit in the latest 500 ticks</div>
-</div>
-
-<div class="card">
-  <div class="label">Signal number</div>
-  <div class="value" id="signalNumber">0</div>
-  <br>
-  <div class="label">Historical ticks loaded</div>
-  <div class="value" id="loaded">0 / 500</div>
-  <br>
-  <div class="label">New live ticks since signal</div>
-  <div class="value" id="newTicks">0</div>
-</div>
-
-<div class="card">
-  <div class="label">Signal countdown</div>
-  <div class="value" id="countdown">--</div>
-  <div class="bar"><div class="fill" id="progress"></div></div>
-  <br>
-  <div class="label">Signal started</div>
-  <div class="value" id="startTime">--</div>
-  <br>
-  <div class="label">Signal expires</div>
-  <div class="value" id="expiryTime">--</div>
-  <p class="small">This countdown controls when the displayed signal refreshes. It is not the Deriv contract expiry.</p>
-</div>
-
-<div class="card">
-  <div class="label">Digit frequency (latest 500 ticks)</div>
-  <div id="frequencies" class="small">Waiting for data...</div>
-</div>
-
+<body><div class="wrap">
+<h2>V100 SMART MATCHES</h2><p class="sub" style="text-align:center">Volatility 100 (1s) · DIGIT MATCH · SIGNAL ONLY</p>
+<div class="card"><div class="label">Connection</div><div class="value" id="status">Connecting...</div><div class="small" id="info">Preparing market data</div></div>
+<div class="card" style="text-align:center"><div class="label">MATCHES CANDIDATE DIGIT</div><div class="digit" id="candidate">--</div><div class="label">Historical frequency: <b id="frequency">--</b></div><p class="small">Most frequent digit in the latest 500 ticks. Not a proven prediction.</p></div>
+<div class="card grid"><div><div class="label">Signal number</div><div class="value" id="signalNo">0</div></div><div><div class="label">Ticks loaded</div><div class="value" id="loaded">0 / 500</div></div><div><div class="label">New ticks</div><div class="value" id="newTicks">0</div></div><div><div class="label">Next-tick test</div><div class="value" id="pending">Waiting</div></div></div>
+<div class="card"><div class="label">Signal countdown</div><div class="value" id="countdown">--</div><div class="bar"><div class="fill" id="progress"></div></div><p class="small">Started: <span id="started">--</span><br>Expires: <span id="expires">--</span><br>This is the signal refresh timer, not contract expiry.</p></div>
+<div class="card"><h3>Prediction accuracy tracker</h3><div class="grid"><div><div class="label">Tested</div><div class="value" id="tested">0</div></div><div><div class="label">Correct</div><div class="value good" id="correct">0</div></div><div><div class="label">Incorrect</div><div class="value bad" id="incorrect">0</div></div><div><div class="label">Accuracy</div><div class="value" id="accuracy">--</div></div></div><p class="small">Each signal is tested against exactly the first live tick after it is created. This is next-tick accuracy, not trade profitability.</p><table><thead><tr><th>Digit</th><th>Tested</th><th>Correct</th><th>Accuracy</th></tr></thead><tbody id="digitRows"></tbody></table><button onclick="resetStats()">RESET ACCURACY DATA</button><p class="small">Results are saved in this browser on this device.</p></div>
+<div class="card"><div class="label">Digit frequency (latest 500 ticks)</div><div class="small" id="freqs">Waiting...</div></div>
 <button onclick="connect()">RECONNECT</button>
-
-<div class="card">
-  <p class="small">
-    Important: This is an experimental frequency-based tool, not a reliable prediction.
-    It does not place trades. Use Matches only if you choose to act on a signal.
-  </p>
+<div class="card small">Signal-only tool. It never places trades. Historical frequency does not prove a digit is more likely on the next tick. Test on demo; no prediction is guaranteed.</div>
 </div>
-
-</div>
-
 <script>
-const SYMBOL = "1HZ100V";
-const HISTORY_COUNT = 500;
-const SOCKET_URL = "wss://api.derivws.com/trading/v1/options/ws/public";
-const COUNTER_KEY = "v100_matches_signal_counter_v2";
-
-let socket = null;
-let ticks = [];
-let signalNumber = Number(sessionStorage.getItem(COUNTER_KEY) || 0);
-let active = false;
-let signalEnd = 0;
-let signalStart = 0;
-let signalDuration = 0;
-let newTicks = 0;
-let reconnectTimer = null;
-let countdownTimer = null;
-let pipSize = 2;
-
-document.getElementById("signalNumber").textContent = signalNumber;
-
-function setStatus(message, type="status"){
-  const el = document.getElementById("status");
-  el.textContent = message;
-  el.className = "value " + type;
-}
-
-function getDigit(price){
-  let formatted;
-  if(typeof price === "number"){
-    formatted = price.toFixed(pipSize);
-  }else{
-    formatted = String(price);
-  }
-  const digits = formatted.replace(".", "").replace("-", "");
-  return Number(digits.slice(-1));
-}
-
-function connect(){
-  clearTimeout(reconnectTimer);
-
-  if(socket){
-    try{socket.close();}catch(e){}
-  }
-
-  active = false;
-  ticks = [];
-  newTicks = 0;
-  document.getElementById("loaded").textContent = "0 / 500";
-  document.getElementById("candidate").textContent = "--";
-  document.getElementById("frequency").textContent = "--";
-  document.getElementById("frequencies").textContent = "Waiting for data...";
-  document.getElementById("newTicks").textContent = "0";
-
-  setStatus("Connecting...", "status");
-
-  try{
-    socket = new WebSocket(SOCKET_URL);
-
-    socket.onopen = function(){
-      setStatus("CONNECTED", "live");
-      document.getElementById("connectionInfo").textContent =
-        "Requesting 500 historical ticks for " + SYMBOL;
-
-      socket.send(JSON.stringify({
-        ticks_history: SYMBOL,
-        count: HISTORY_COUNT,
-        end: "latest",
-        style: "ticks",
-        subscribe: 1,
-        req_id: 1
-      }));
-    };
-
-    socket.onmessage = function(event){
-      let data;
-      try{
-        data = JSON.parse(event.data);
-      }catch(e){return;}
-
-      if(data.error){
-        setStatus("ERROR", "error");
-        document.getElementById("connectionInfo").textContent =
-          data.error.message || "Market data error";
-        return;
-      }
-
-      if(data.history && data.history.prices){
-        if(data.pip_size !== undefined) pipSize = data.pip_size;
-
-        ticks = data.history.prices.map(getDigit).slice(-HISTORY_COUNT);
-        document.getElementById("loaded").textContent =
-          ticks.length + " / " + HISTORY_COUNT;
-
-        if(ticks.length >= HISTORY_COUNT){
-          setStatus("LIVE", "live");
-          document.getElementById("connectionInfo").textContent =
-            "Historical data loaded. Listening for live ticks.";
-          makeSignal();
-        }
-      }
-
-      if(data.tick){
-        if(data.tick.pip_size !== undefined) pipSize = data.tick.pip_size;
-
-        const digit = getDigit(data.tick.quote);
-        ticks.push(digit);
-
-        if(ticks.length > HISTORY_COUNT) ticks.shift();
-
-        document.getElementById("loaded").textContent =
-          ticks.length + " / " + HISTORY_COUNT;
-
-        if(active){
-          newTicks++;
-          document.getElementById("newTicks").textContent = newTicks;
-        }
-
-        if(ticks.length >= HISTORY_COUNT && !active){
-          makeSignal();
-        }
-      }
-    };
-
-    socket.onerror = function(){
-      setStatus("CONNECTION ERROR", "error");
-      document.getElementById("connectionInfo").textContent =
-        "Unable to receive market data. Retrying...";
-    };
-
-    socket.onclose = function(){
-      setStatus("DISCONNECTED", "error");
-      document.getElementById("connectionInfo").textContent =
-        "Connection closed. Reconnecting shortly...";
-      active = false;
-      reconnectTimer = setTimeout(connect, 5000);
-    };
-
-  }catch(e){
-    setStatus("CONNECTION ERROR", "error");
-    reconnectTimer = setTimeout(connect, 5000);
-  }
-}
-
-function validity(percent){
-  if(percent >= 12) return 21;
-  if(percent >= 11) return 15;
-  return 7;
-}
-
-function makeSignal(){
-  if(ticks.length < HISTORY_COUNT || active) return;
-
-  const counts = Array(10).fill(0);
-
-  ticks.forEach(digit => {
-    if(Number.isInteger(digit) && digit >= 0 && digit <= 9){
-      counts[digit]++;
-    }
-  });
-
-  let candidate = 0;
-  for(let i = 1; i < 10; i++){
-    if(counts[i] > counts[candidate]){
-      candidate = i;
-    }
-  }
-
-  const percent = (counts[candidate] / ticks.length) * 100;
-  const duration = validity(percent);
-
-  signalNumber++;
-  sessionStorage.setItem(COUNTER_KEY, String(signalNumber));
-
-  signalStart = Date.now();
-  signalDuration = duration;
-  signalEnd = signalStart + duration * 1000;
-  newTicks = 0;
-  active = true;
-
-  document.getElementById("signalNumber").textContent = signalNumber;
-  document.getElementById("candidate").textContent = candidate;
-  document.getElementById("frequency").textContent =
-    percent.toFixed(2) + "%";
-  document.getElementById("newTicks").textContent = "0";
-  document.getElementById("startTime").textContent =
-    new Date(signalStart).toLocaleTimeString();
-  document.getElementById("expiryTime").textContent =
-    new Date(signalEnd).toLocaleTimeString();
-
-  document.getElementById("frequencies").innerHTML =
-    counts.map((count, digit) =>
-      "Digit " + digit + ": " + count +
-      " (" + (count / ticks.length * 100).toFixed(1) + "%)"
-    ).join("<br>");
-
-  document.getElementById("connectionInfo").textContent =
-    "Signal active · Refresh interval: " + duration + " seconds";
-
-  updateCountdown();
-}
-
-function updateCountdown(){
-  if(!active) return;
-
-  const remaining = Math.max(0, signalEnd - Date.now());
-  const seconds = Math.ceil(remaining / 1000);
-
-  document.getElementById("countdown").textContent =
-    seconds + " seconds";
-
-  const elapsed = signalDuration * 1000 - remaining;
-  const progress = Math.min(100, (elapsed / (signalDuration * 1000)) * 100);
-  document.getElementById("progress").style.width = progress + "%";
-
-  if(remaining <= 0){
-    active = false;
-    document.getElementById("countdown").textContent = "Refreshing...";
-    document.getElementById("connectionInfo").textContent =
-      "Previous signal expired. Preparing next signal.";
-
-    if(ticks.length >= HISTORY_COUNT){
-      makeSignal();
-    }
-  }
-}
-
-countdownTimer = setInterval(updateCountdown, 250);
-connect();
-</script>
-</body>
-</html>
+const SYMBOL="1HZ100V",COUNT=500,URL="wss://api.derivws.com/trading/v1/options/ws/public",CK="v100_matches_signal_counter_v2",SK="v100_next_tick_accuracy_v1";
+let ws=null,ticks=[],active=false,endAt=0,startAt=0,duration=0,prediction=null,newTicks=0,pip=2,retry=null;
+let signalNo=Number(sessionStorage.getItem(CK)||0);
+function blank(){return {tested:0,correct:0,incorrect:0,digits:Array.from({length:10},()=>({tested:0,correct:0}))}}
+function getStats(){try{let s=JSON.parse(localStorage.getItem(SK));if(s&&s.digits&&s.digits.length===10)return s}catch(e){}return blank()}
+let stats=getStats();
+function save(){localStorage.setItem(SK,JSON.stringify(stats))}
+function render(){document.getElementById("tested").textContent=stats.tested;document.getElementById("correct").textContent=stats.correct;document.getElementById("incorrect").textContent=stats.incorrect;document.getElementById("accuracy").textContent=stats.tested?(100*stats.correct/stats.tested).toFixed(1)+"%":"--";document.getElementById("digitRows").innerHTML=stats.digits.map((x,i)=>"<tr><td>"+i+"</td><td>"+x.tested+"</td><td>"+x.correct+"</td><td>"+(x.tested?(100*x.correct/x.tested).toFixed(1)+"%":"--")+"</td></tr>").join("")}
+function resetStats(){if(confirm("Clear all saved accuracy results?")){stats=blank();save();render()}}
+function status(t,c){let e=document.getElementById("status");e.textContent=t;e.className="value "+(c||"")}
+function digit(price){let s=(typeof price==="number"?price.toFixed(pip):String(price)).replace(".","").replace("-","");return Number(s.slice(-1))}
+function testNext(actual){if(prediction===null)return;let p=prediction,hit=p===actual;stats.tested++;stats.digits[p].tested++;if(hit){stats.correct++;stats.digits[p].correct++}else stats.incorrect++;save();render();let e=document.getElementById("pending");e.textContent=hit?"MATCH":"NO MATCH";e.className="value "+(hit?"good":"bad");prediction=null}
+function connect(){clearTimeout(retry);if(ws){try{ws.onclose=null;ws.close()}catch(e){}}active=false;prediction=null;ticks=[];newTicks=0;document.getElementById("loaded").textContent="0 / 500";document.getElementById("candidate").textContent="--";document.getElementById("frequency").textContent="--";document.getElementById("newTicks").textContent="0";document.getElementById("pending").textContent="Waiting";status("Connecting...");
+try{ws=new WebSocket(URL);ws.onopen=()=>{status("CONNECTED","live");document.getElementById("info").textContent="Requesting 500 historical ticks";ws.send(JSON.stringify({ticks_history:SYMBOL,count:COUNT,end:"latest",style:"ticks",subscribe:1,req_id:1}))};
+ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(x){return}if(d.error){status("ERROR","error");document.getElementById("info").textContent=d.error.message;return}
+if(d.history&&d.history.prices){if(d.pip_size!==undefined)pip=d.pip_size;ticks=d.history.prices.map(digit).slice(-COUNT);document.getElementById("loaded").textContent=ticks.length+" / 500";if(ticks.length===COUNT&&!active){status("LIVE","live");document.getElementById("info").textContent="History loaded; receiving live ticks";makeSignal()}}
+if(d.tick){if(d.tick.pip_size!==undefined)pip=d.tick.pip_size;let n=digit(d.tick.quote);if(active&&Date.now()<endAt){testNext(n);newTicks++;document.getElementById("newTicks").textContent=newTicks}else if(active){active=false;prediction=null}ticks.push(n);if(ticks.length>COUNT)ticks.shift();document.getElementById("loaded").textContent=ticks.length+" / 500";if(ticks.length===COUNT&&!active)makeSignal()}}
+;ws.onerror=()=>{status("CONNECTION ERROR","error");document.getElementById("info").textContent="Connection problem; retrying"};ws.onclose=()=>{status("DISCONNECTED","error");active=false;prediction=null;document.getElementById("info").textContent="Reconnecting in 5 seconds";retry=setTimeout(connect,5000)}}catch(e){status("CONNECTION ERROR","error");retry=setTimeout(connect,5000)}}
+function validity(p){return p>=12?21:p>=11?15:7}
+function makeSignal(){if(ticks.length<COUNT||active)return;let c=Array(10).fill(0);ticks.forEach(x=>{if(x>=0&&x<=9)c[x]++});let best=0;for(let i=1;i<10;i++)if(c[i]>c[best])best=i;let pct=c[best]/ticks.length*100;duration=validity(pct);signalNo++;sessionStorage.setItem(CK,String(signalNo));startAt=Date.now();endAt=startAt+duration*1000;newTicks=0;active=true;prediction=best;document.getElementById("signalNo").textContent=signalNo;document.getElementById("candidate").textContent=best;document.getElementById("frequency").textContent=pct.toFixed(2)+"%";document.getElementById("newTicks").textContent="0";document.getElementById("pending").textContent="Waiting for next tick";document.getElementById("pending").className="value";document.getElementById("started").textContent=new Date(startAt).toLocaleTimeString();document.getElementById("expires").textContent=new Date(endAt).toLocaleTimeString();document.getElementById("freqs").innerHTML=c.map((v,i)=>"Digit "+i+": "+v+" ("+(100*v/ticks.length).toFixed(1)+"%)").join("<br>");document.getElementById("info").textContent="Signal active · refresh interval "+duration+" seconds";document.getElementById("signalNo").textContent=signalNo;update()}
+function update(){if(!active)return;let left=Math.max(0,endAt-Date.now());document.getElementById("countdown").textContent=Math.ceil(left/1000)+" seconds";document.getElementById("progress").style.width=Math.min(100,100*(duration*1000-left)/(duration*1000))+"%";if(left<=0){active=false;prediction=null;document.getElementById("pending").textContent="No tick tested";document.getElementById("countdown").textContent="Refreshing...";if(ticks.length===COUNT)makeSignal()}}
+render();document.getElementById("signalNo").textContent=signalNo;setInterval(update,250);connect();
+</script></body></html>
